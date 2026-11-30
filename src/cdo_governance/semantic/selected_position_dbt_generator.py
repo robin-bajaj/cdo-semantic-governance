@@ -46,7 +46,7 @@ def generate_selected(catalog, output_directory):
             item["granularity"] = "day"
             item["dimension"] = {"type": "time"}
         elif name == "instrument_code":
-            item["dimension"] = {"type": "categorical"}
+            # An instrument relationship is a foreign entity, not a categorical dimension.
             item["entity"] = {"name": "instrument", "type": "foreign"}
         dims.append(item)
 
