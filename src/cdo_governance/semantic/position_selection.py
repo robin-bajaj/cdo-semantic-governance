@@ -98,8 +98,11 @@ def select_composition(catalog, selection_path):
     selection = yaml.safe_load(Path(selection_path).read_text(encoding="utf-8"))
     if not isinstance(selection, dict) or set(selection) != {"name", "contract", "sources", "enterprise_metrics"}:
         raise ValueError("CDO selection must contain name, contract, sources and enterprise_metrics")
-    if selection["name"] != catalog["name"] or selection["contract"] != catalog["contract"]:
-        raise ValueError("CDO selection name or contract version does not match validated catalog")
+    # A named Position selection is a separately reviewable composition. The
+    # governing Position contract remains pinned to the validated catalog.
+    _ident(selection["name"], "composition name")
+    if selection["contract"] != catalog["contract"]:
+        raise ValueError("CDO selection contract version does not match validated catalog")
     sources = selection["sources"]
     if not isinstance(sources, list) or not sources:
         raise ValueError("CDO selection must choose at least one source")
@@ -154,6 +157,7 @@ def select_composition(catalog, selection_path):
     if not enterprise and not any(i["metrics"] for i in selected):
         raise ValueError("CDO composition must publish at least one metric")
     output = deepcopy(catalog)
+    output["name"] = selection["name"]
     output["implementations"] = selected
     allowed_common = {c["name"] for c in catalog["attribute_definitions"]}
     output["common_attributes"] = [
