@@ -152,8 +152,12 @@ def load_registry(path):
                 nested_reference = isinstance(spec.get("uses"), dict)
                 expected = ({"name", "version", "uses", "include"} if nested_reference
                             else {"name", "version", "uses", "uses_version", "include"})
-                if set(spec) != expected:
+                # Child contracts may define their own business description.
+                # Existing published children without one remain valid.
+                if not expected.issubset(spec) or set(spec) - (expected | {"description"}):
                     raise ValueError(f"{location}: invalid inherited-contract structure")
+                if "description" in spec and not isinstance(spec["description"], str):
+                    raise ValueError(f"{location}: child contract description must be text")
                 if nested_reference:
                     reference = spec["uses"]
                     if set(reference) != {"name", "version"}:
@@ -179,6 +183,8 @@ def load_registry(path):
                 attrs = [deepcopy(available_attrs[n]) for n in requested_attrs]
                 metrics = [deepcopy(available_metrics[n]) for n in requested_metrics]
                 output = {"name": key[0], "version": spec["version"], "attributes": attrs, "metrics": metrics}
+                if "description" in spec:
+                    output["description"] = spec["description"]
                 output["lineage"] = deepcopy(parent.get("lineage") or []) + [
                     {"name": parent["name"], "version": parent["version"]}]
             else:
