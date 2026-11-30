@@ -117,8 +117,8 @@ def generate(catalog_path, output_directory):
         elif name == "report_date":
             column.update({"granularity": "day", "dimension": {"type": "time"}})
         elif name == "instrument_code":
-            column.update({"dimension": {"type": "categorical"},
-                           "entity": {"type": "foreign", "name": "instrument"}})
+            # Keep one semantic role across enterprise and team Position models.
+            column["entity"] = {"type": "foreign", "name": "instrument"}
         columns.append(column)
     # A natural entity describes business grain without falsely claiming globally unique Position IDs.
     # Composite identity must be treated as (source_team, position_id, report_date).
