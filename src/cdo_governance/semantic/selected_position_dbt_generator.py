@@ -156,8 +156,11 @@ def generate_selected(catalog, output_directory):
     }]}
     out = Path(output_directory)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "cdo_enterprise_positions.sql").write_text(sql, encoding="utf-8")
-    path = out / "cdo_enterprise_positions.yml"
+    # Preserve the default name while allowing explicitly approved named
+    # Position variants when the selection file is passed to the composer.
+    model_name = _id(catalog["name"])
+    (out / f"{model_name}.sql").write_text(sql, encoding="utf-8")
+    path = out / f"{model_name}.yml"
     path.write_text("# AUTO-GENERATED from approved CDO selection; native dbt YAML.\n" +
                     yaml.safe_dump(model, sort_keys=False, allow_unicode=True, width=100),
                     encoding="utf-8")
