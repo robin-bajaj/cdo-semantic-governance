@@ -12,7 +12,7 @@ import yaml
 
 IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 CONCEPT = re.compile(r"^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$")
-METRIC_KEYS = {"name", "description", "type", "agg", "expr", "fill_nulls_with"}
+METRIC_KEYS = {"name", "description", "type", "agg", "expr", "fill_nulls_with", "input_metrics"}
 AGGREGATIONS = {"sum", "count", "average", "min", "max", "count_distinct"}
 
 
@@ -64,14 +64,43 @@ def _validate_metrics(metrics, attributes, context):
         if name in seen:
             raise ValueError(f"{context}: duplicate metric {name}")
         seen.add(name)
-        if metric.get("type") != "simple":
-            raise ValueError(f"{context}: only simple metrics are supported")
-        if metric.get("agg") not in AGGREGATIONS:
-            raise ValueError(f"{context}: invalid aggregation for {name}")
-        if metric.get("expr") not in allowed:
-            raise ValueError(f"{context}: metric {name} references a non-standard column")
+        kind = metric.get("type")
+        if kind == "simple":
+            if "input_metrics" in metric:
+                raise ValueError(f"{context}: simple metric {name} cannot declare input_metrics")
+            if metric.get("agg") not in AGGREGATIONS:
+                raise ValueError(f"{context}: invalid aggregation for {name}")
+            if metric.get("expr") not in allowed:
+                raise ValueError(f"{context}: metric {name} references a non-standard column")
+        elif kind == "derived":
+            if "agg" in metric or "fill_nulls_with" in metric:
+                raise ValueError(f"{context}: derived metric {name} cannot define aggregation or fill_nulls_with")
+            refs = metric.get("input_metrics")
+            expr = metric.get("expr")
+            if (not isinstance(refs, list) or not refs or
+                    any(not isinstance(x, dict) or set(x) != {"name"}
+                        or not isinstance(x["name"], str) or not IDENTIFIER.fullmatch(x["name"])
+                        for x in refs)):
+                raise ValueError(f"{context}: derived metric {name} requires named input_metrics")
+            selected = [x["name"] for x in refs]
+            if len(set(selected)) != len(selected) or name in selected:
+                raise ValueError(f"{context}: invalid/duplicate derived metric references for {name}")
+            if not isinstance(expr, str) or not expr.strip():
+                raise ValueError(f"{context}: derived metric {name} requires an expression")
+            tokens = re.findall(r"[A-Za-z_][A-Za-z0-9_]*", expr)
+            if any(token not in selected for token in tokens) or re.sub(
+                    r"[A-Za-z_][A-Za-z0-9_]*|[\d\s()+*/.\-]", "", expr
+               ):
+                raise ValueError(f"{context}: unsafe or unknown derived metric expression for {name}")
+        else:
+            raise ValueError(f"{context}: unsupported metric type {kind} for {name}")
         if "description" in metric and not isinstance(metric["description"], str):
             raise ValueError(f"{context}: invalid metric description {name}")
+    simple_names = {m["name"] for m in metrics if m["type"] == "simple"}
+    for metric in metrics:
+        if metric["type"] == "derived":
+            if any(ref["name"] not in simple_names for ref in metric["input_metrics"]):
+                raise ValueError(f"{context}: derived metric {metric['name']} references missing/non-simple metric")
 
 
 def _selected_names(values, context, required=False):
