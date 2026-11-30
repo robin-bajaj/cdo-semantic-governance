@@ -196,6 +196,7 @@ def test_derived_contract_metric_refers_to_simple_metric(tmp_path):
     result = load_registry(tmp_path)[("cdo.demo", "1")]
     assert result["metrics"][1]["type"] == "derived"
     root["metrics"][1]["input_metrics"] = [{"name": "missing"}]
+    root["metrics"][1]["expr"] = "missing * 2"
     (tmp_path / "demo.yml").write_text(yaml.safe_dump(root))
     import pytest
     with pytest.raises(ValueError, match="missing/non-simple"):
