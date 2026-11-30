@@ -124,6 +124,7 @@ def test_enterprise_metric_requires_at_least_one_contributing_source(tmp_path):
 
 def test_selected_source_metric_still_requires_its_input_attribute(tmp_path):
     catalog = _catalog()
+    catalog["implementations"][0]["columns"] = list(catalog["implementations"][0]["columns"])
     catalog["implementations"][0]["columns"].append(
         {"name": "mtm", "data_type": "numeric", "description": "Mark to market"}
     )
