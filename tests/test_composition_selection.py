@@ -130,10 +130,10 @@ def test_excluded_model_or_metric_not_published(tmp_path):
 
 @pytest.mark.parametrize("change,expected", [
     (lambda s: s["sources"][0].update(semantic_model="unknown_model"), "Unvalidated"),
-    (lambda s: s["sources"][0]["include"]["attributes"].remove("profit_loss"), "required core"),
+    (lambda s: s["sources"][0]["include"]["attributes"].remove("profit_loss"), "requires profit_loss in at least one"),
     (lambda s: s["sources"][0]["include"]["metrics"].append("unknown_metric"), "not found"),
     (lambda s: s["sources"][0]["include"]["metrics"].append("team_a_profit_loss") or
-     s["sources"][0]["include"]["attributes"].remove("profit_loss"), "required core"),
+     s["sources"][0]["include"]["attributes"].remove("profit_loss"), "requires an excluded attribute"),
     (lambda s: s.update(contract={"name": "cdo.position", "version": 2}), "contract version"),
 ])
 def test_selection_fails_closed(tmp_path, change, expected):
