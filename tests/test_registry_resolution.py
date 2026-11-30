@@ -178,3 +178,25 @@ def test_nested_parent_reference_rejects_mixed_legacy_version(tmp_path):
     (tmp_path / "position.yml").write_text(yaml.safe_dump(child))
     with pytest.raises(ValueError, match="invalid inherited-contract structure"):
         load_registry(tmp_path)
+
+
+def test_derived_contract_metric_refers_to_simple_metric(tmp_path):
+    from cdo_governance.semantic.contract_registry import load_registry
+    import yaml
+    root = {
+        "name": "cdo.demo", "version": 1,
+        "attributes": [{"name": "pnl", "data_type": "numeric", "description": "P&L"}],
+        "metrics": [
+            {"name": "total", "type": "simple", "agg": "sum", "expr": "pnl"},
+            {"name": "double_total", "type": "derived",
+             "input_metrics": [{"name": "total"}], "expr": "total * 2"},
+        ],
+    }
+    (tmp_path / "demo.yml").write_text(yaml.safe_dump(root))
+    result = load_registry(tmp_path)[("cdo.demo", "1")]
+    assert result["metrics"][1]["type"] == "derived"
+    root["metrics"][1]["input_metrics"] = [{"name": "missing"}]
+    (tmp_path / "demo.yml").write_text(yaml.safe_dump(root))
+    import pytest
+    with pytest.raises(ValueError, match="missing/non-simple"):
+        load_registry(tmp_path)
