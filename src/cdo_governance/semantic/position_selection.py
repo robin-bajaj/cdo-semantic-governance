@@ -127,7 +127,7 @@ def select_composition(catalog, selection_path):
             raise ValueError(f"Unvalidated CDO semantic model selected: {name}")
         if not isinstance(source["include"], dict) or set(source["include"]) != {"attributes", "metrics"}:
             raise ValueError(f"{name}: include must contain attributes and metrics")
-        requested_attrs = _names(source["include"]["attributes"], f"{name}.attributes")
+        requested_attrs = _names(source["include"]["attributes"], f"{name}.attributes", allow_empty=True)
         requested_metrics = _names(source["include"]["metrics"], f"{name}.metrics", allow_empty=True)
         candidate = choices[name]
         columns = {c["name"]: c for c in candidate["columns"]}
@@ -137,9 +137,6 @@ def select_composition(catalog, selection_path):
         invalid = set(requested_attrs) - allowed
         if invalid:
             raise ValueError(f"{name}: attributes not available from validated implementation: {sorted(invalid)}")
-        missing = CORE - set(requested_attrs)
-        if missing:
-            raise ValueError(f"{name}: missing required core Position attributes: {sorted(missing)}")
         unknown_metrics = set(requested_metrics) - set(metrics)
         if unknown_metrics:
             raise ValueError(f"{name}: metrics not found in validated implementation: {sorted(unknown_metrics)}")
@@ -156,13 +153,23 @@ def select_composition(catalog, selection_path):
         selected.append(projected)
     if not enterprise and not any(i["metrics"] for i in selected):
         raise ValueError("CDO composition must publish at least one metric")
+    # Per-source selections are independent. The enterprise view retains
+    # nullable canonical Position columns; omitted values are NULL-padded.
+    # A selected enterprise metric must have at least one contributing source.
+    present = {column["name"] for item in selected for column in item["columns"]}
+    if "cdo_total_profit_loss" in enterprise and "profit_loss" not in present:
+        raise ValueError("cdo_total_profit_loss requires profit_loss in at least one selected source")
+    if "cdo_position_row_count" in enterprise and "position_id" not in present:
+        raise ValueError("cdo_position_row_count requires position_id in at least one selected source")
     output = deepcopy(catalog)
     output["name"] = selection["name"]
     output["implementations"] = selected
     allowed_common = {c["name"] for c in catalog["attribute_definitions"]}
     output["common_attributes"] = [
         n for n in catalog["common_attributes"]
-        if n in allowed_common and any(n in src["included_attributes"] for src in selected)
+        if n in allowed_common and (
+            n in CORE or any(n in src["included_attributes"] for src in selected)
+        )
     ]
     output["enterprise_metrics"] = enterprise
     output["composition_selection"] = {
