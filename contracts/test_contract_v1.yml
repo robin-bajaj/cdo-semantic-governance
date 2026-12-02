@@ -1,0 +1,13 @@
+name: test_contract
+version: 1
+description: ''
+attributes:
+  - name: attribute_1
+    data_type: text
+    description: ''
+metrics:
+  - name: metric_1
+    type: simple
+    description: ''
+    expr: attribute_1
+    agg: count
