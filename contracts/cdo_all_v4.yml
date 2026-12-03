@@ -1,0 +1,13 @@
+name: cdo_all
+version: 4
+description: ''
+attributes:
+  - name: new_attribute
+    data_type: text
+    description: ''
+metrics:
+  - name: new_metric
+    type: simple
+    description: ''
+    expr: new_attribute
+    agg: count
